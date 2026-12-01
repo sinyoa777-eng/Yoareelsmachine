@@ -1510,8 +1510,44 @@ function triggerDownload(url, name){
   setTimeout(function(){ if(a.parentNode) a.parentNode.removeChild(a); }, 1500);
 }
 
+/* 직접 쓴 주제가 현재 모드와 어긋나면 알맞은 프리셋으로 맞춰 줍니다 */
+var TOPIC_HINTS = {
+  travel:['감성숙소','오션뷰','풀빌라','호캉스','당일치기','여행지','숙소','여행','호텔','리조트','펜션','숙박','제주','부산','강릉','속초','경주','여수','가평','드라이브','바다'],
+  ai:['챗gpt','자동화','돈버는','부수입','블로그수익','스마트스토어','재택','n잡','부업','수익','크몽','ai툴','ai'],
+  kg:['유치원','어린이집','누리과정','활동지','환경판','관찰일지','생기부','알림장','가랜드','선생님','학부모','신학기','교실','놀이','원아']
+};
+function scoreTopic(id, n){
+  var words = TOPIC_HINTS[id] || [], s = 0;
+  for(var i=0;i<words.length;i++){
+    if(n.indexOf(words[i]) >= 0) s += words[i].length >= 3 ? 2 : 1;
+  }
+  return s;
+}
+function syncPresetToTopic(topic){
+  var n = norm(topic);
+  if(!n) return null;
+  var best = state.presetId, bestScore = scoreTopic(state.presetId, n);
+  PRESET_ORDER.forEach(function(id){
+    var sc = scoreTopic(id, n);
+    if(sc > bestScore){ best = id; bestScore = sc; }
+  });
+  if(best === state.presetId) return null;
+  var oldP = PRESETS[state.presetId], newP = PRESETS[best];
+  var typedHandle = $('#handleInput').value.trim();
+  state.presetId = best;
+  state.paletteIdx = 0;
+  state.variant = 0;
+  if(!typedHandle || norm(typedHandle) === norm(oldP.handle)) $('#handleInput').value = newP.handle;
+  applyAccent();
+  renderPresets();
+  renderSuggestions();
+  renderPalettes();
+  return newP;
+}
+
 function generate(scroll){
   var topic = $('#topicInput').value.trim();
+  var switchedP = syncPresetToTopic(topic);
   var pkg = buildPackage(state.presetId, topic, state.variant);
   state.pkg = pkg;
   state.handle = ($('#handleInput').value.trim() || PRESETS[state.presetId].handle);
@@ -1521,7 +1557,7 @@ function generate(scroll){
   renderAt(1.1, +$('#speedSel').value, state.safe);
   clearVideo();
   saveState();
-  toast('릴스 패키지 완성 ✨');
+  toast(switchedP ? (switchedP.emoji + ' ' + switchedP.name + ' 모드로 맞추고 완성했어요 ✨') : '릴스 패키지 완성 ✨');
   if(scroll){
     var tabs = $('#tabs');
     var y = tabs.getBoundingClientRect().top + window.pageYOffset - 8;
